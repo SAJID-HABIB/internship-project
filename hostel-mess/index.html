@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hostel Mess – Weekly Khazana</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
+header{background:#173b67;color:#fff;padding:22px 16px;text-align:center}header h1{margin:0 0 6px;font-size:25px}header p{margin:0;color:#d9e6f5}
+main{max-width:1100px;margin:22px auto;padding:0 14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.card,.panel{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 10px #1720330d}.card span{display:block;color:#64748b;font-size:13px}.card strong{display:block;font-size:23px;margin-top:7px}
+.grid{display:grid;grid-template-columns:1fr 1.5fr;gap:16px}h2{font-size:18px;margin:0 0 14px}
+label{display:block;font-size:13px;color:#475569;margin:10px 0 5px}
+input,select,button{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+button{border:0;background:#1762a5;color:#fff;font-weight:600;cursor:pointer;margin-top:13px}button:hover{background:#124d83}
+button.secondary{background:#e8f0f8;color:#173b67}button.danger{background:#b42318;width:auto;padding:7px 10px;margin:0}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edf3;white-space:nowrap}th{color:#64748b;background:#f8fafc}
+.income{color:#087443;font-weight:600}.expense{color:#b42318;font-weight:600}
+.hint{font-size:12px;color:#64748b;line-height:1.5;margin-top:12px}.actions{display:flex;gap:8px;align-items:end}.actions button{margin:0}
+.item-row{display:grid;grid-template-columns:1.5fr 1fr auto;gap:8px;align-items:end;margin:8px 0}.item-row button{margin:0}
+.total-box{background:#eff6ff;border-radius:9px;padding:13px;margin-top:12px;display:flex;justify-content:space-between;font-weight:bold}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.item-row{grid-template-columns:1fr 1fr}.item-row button{grid-column:1/-1}.card strong{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>Hostel Mess – Weekly Khazana</h1><p>Simple weekly income and expense record</p></header>
+<main>
+<section class="cards">
+ <div class="card"><span>Total Income</span><strong id="incomeTotal">Rs. 0</strong></div>
+ <div class="card"><span>Total Expenses</span><strong id="expenseTotal">Rs. 0</strong></div>
+ <div class="card"><span>Remaining Balance</span><strong id="balanceTotal">Rs. 0</strong></div>
+</section>
+
+<section class="grid">
+<div>
+ <div class="panel">
+  <h2>Add Income / Other Expense</h2>
+  <form id="recordForm">
+   <label for="date">Date</label><input id="date" type="date" required>
+   <label for="type">Record Type</label><select id="type"><option value="income">Income (Fee received)</option><option value="expense">Other Expense</option></select>
+   <label for="description">Description</label><input id="description" placeholder="e.g. Ali monthly fee / Gas bill" required>
+   <label for="amount">Amount (Rs.)</label><input id="amount" type="number" min="1" step="1" placeholder="e.g. 2500" required>
+   <label for="method">Payment Method</label><select id="method"><option>Cash</option><option>JazzCash</option><option>Bank Transfer</option></select>
+   <label for="note">Note / Transaction ID (optional)</label><input id="note" placeholder="Receipt or transaction reference">
+   <button type="submit">Save Record</button>
+  </form>
+ </div>
+
+ <div class="panel" style="margin-top:16px">
+  <h2>Grocery / Mess Purchase Bill</h2>
+  <label for="billDate">Purchase Date</label><input id="billDate" type="date">
+  <div id="itemsList"></div>
+  <button type="button" class="secondary" id="addItem">+ Add Another Item</button>
+  <div class="total-box"><span>Total Grocery Cost</span><span id="billTotal">Rs. 0</span></div>
+  <label for="billMethod">Payment Method</label><select id="billMethod"><option>Cash</option><option>JazzCash</option><option>Bank Transfer</option></select>
+  <label for="billNote">Shop / Receipt Note (optional)</label><input id="billNote" placeholder="e.g. Al Madina Store, Bill 12">
+  <button type="button" id="saveBill">Save Full Grocery Bill</button>
+  <p class="hint">Select each purchased item, enter its total price, and add more rows as needed. The total updates automatically.</p>
+ </div>
+</div>
+
+<div class="panel">
+ <h2>Weekly Records</h2>
+ <div class="actions"><div style="flex:1"><label for="weekStart">Week starting (Monday)</label><input id="weekStart" type="date"></div><button type="button" id="thisWeek">This Week</button></div>
+ <div class="table-wrap" style="margin-top:12px">
+  <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Amount</th><th>Method</th><th>Action</th></tr></thead><tbody id="recordsBody"><tr><td colspan="6">No records for this week yet.</td></tr></tbody></table>
+ </div>
+ <p class="hint">Choose a week to see its income and expenses. Grocery bills are saved as one expense with item details included.</p>
+</div>
+</section>
+</main>
+<script>
+const STORAGE_KEY="hostelMessWeeklyRecords_v2";
+const $=id=>document.getElementById(id);
+let records=[];try{records=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}catch{records=[]}
+const groceryItems=[
+ ["Vegetables / سبزیاں",["آلو","پیاز","ٹماٹر","لہسن","ادرک","ہری مرچ","شملہ مرچ","گوبھی","بند گوبھی","گاجر","مولی","بھنڈی","بینگن","مٹر","پالک","دھنیا","پودینہ","لیموں","کھیرا","کریلا","توری","کدو"]],
+ ["Fruit / پھل",["کیلا","سیب","مالٹا","موسمی","امرود"]],
+ ["Meat & Protein / گوشت",["چکن","بیف","مٹن","انڈے","مچھلی","دال چنا","دال مسور","دال ماش","دال مونگ","چنے","لوبیا"]],
+["Grains & Flour / اناج",["آٹا","چاول","باسمتی چاول","سوجی","بیسن","میدہ","دلیہ","نوڈلز","میکرونی","روٹی","نان","پراٹھا","چپاتی"]],
+["Dairy / دودھ",["دودھ","دہی","مکھن","گھی","پنیر","کریم"]],
+ ["Oil & Spices / تیل اور مصالحے",["کوکنگ آئل","گھی","نمک","لال مرچ","ہلدی","دھنیا پاؤڈر","گرم مصالحہ","زیرہ","کالی مرچ","چائے کی پتی"]],
+ ["Other / دیگر ضروریات",["چینی","چائے","بریڈ","کیچپ","صابن","برتن دھونے والا لیکوئڈ","گیس سلنڈر","پانی کی بوتل","ٹشو","ماچس","دیگر (Other)"]]
+];
+function localDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function mondayOf(date){const d=new Date(date+"T12:00:00");d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
+function money(n){return "Rs. "+Number(n).toLocaleString("en-PK")}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(records));render()}
+function render(){
+ const start=$("weekStart").value||mondayOf(localDate(new Date()));const e=new Date(start+"T12:00:00");e.setDate(e.getDate()+6);const end=localDate(e);
+ const week=records.filter(r=>r.date>=start&&r.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
+ const inc=week.filter(r=>r.type==="income").reduce((s,r)=>s+r.amount,0),exp=week.filter(r=>r.type==="expense").reduce((s,r)=>s+r.amount,0);
+ $("incomeTotal").textContent=money(inc);$("expenseTotal").textContent=money(exp);$("balanceTotal").textContent=money(inc-exp);
+ $("recordsBody").innerHTML=week.length?week.map(r=>`<tr><td>${r.date}</td><td class="${r.type}">${r.type==="income"?"Income":"Expense"}</td><td>${escapeHtml(r.description).replace(/\n/g,"<br>")}${r.note?`<br><small>${escapeHtml(r.note)}</small>`:""}</td><td>${money(r.amount)}</td><td>${escapeHtml(r.method)}</td><td><button class="danger" data-delete="${r.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="6">No records for this week yet.</td></tr>';
+}
+function makeItemRow(){
+ const row=document.createElement("div");row.className="item-row";
+ const select=document.createElement("select");select.className="grocery-select";
+ select.innerHTML='<option value="">Select item</option>'+groceryItems.map(group=>`<optgroup label="${escapeHtml(group[0])}">${group[1].map(item=>`<option>${escapeHtml(item)}</option>`).join("")}</optgroup>`).join("");
+ const amount=document.createElement("input");amount.type="number";amount.min="0";amount.step="1";amount.placeholder="Amount (Rs.)";amount.className="grocery-amount";
+ amount.addEventListener("input",updateBillTotal);
+ const remove=document.createElement("button");remove.type="button";remove.className="danger";remove.textContent="Remove";remove.addEventListener("click",()=>{row.remove();updateBillTotal()});
+ row.append(select,amount,remove);$("itemsList").append(row);
+}
+function updateBillTotal(){const total=[...document.querySelectorAll(".grocery-amount")].reduce((s,i)=>s+(Number(i.value)||0),0);$("billTotal").textContent=money(total)}
+$("recordForm").addEventListener("submit",e=>{e.preventDefault();const amount=Number($("amount").value);if(amount<=0)return alert("Enter a valid amount.");const date=$("date").value;records.push({id:Date.now().toString(),date,type:$("type").value,description:$("description").value.trim(),amount,method:$("method").value,note:$("note").value.trim()});$("weekStart").value=mondayOf(date);save();$("recordForm").reset();$("date").value=localDate(new Date())});
+$("addItem").addEventListener("click",makeItemRow);
+$("saveBill").addEventListener("click",()=>{
+ const rows=[...document.querySelectorAll(".item-row")];const items=rows.map(row=>({name:row.querySelector("select").value,amount:Number(row.querySelector("input").value)||0}));
+ if(items.some(i=>!i.name||i.amount<=0))return alert("Please select an item and enter its amount in every row.");
+ const total=items.reduce((s,i)=>s+i.amount,0),date=$("billDate").value;
+ const details=items.map(i=>`${i.name}: Rs. ${i.amount}`).join("\n");
+ records.push({id:Date.now().toString(),date,type:"expense",description:"Grocery Bill\n"+details,amount:total,method:$("billMethod").value,note:$("billNote").value.trim()});
+ $("weekStart").value=mondayOf(date);save();$("itemsList").innerHTML="";makeItemRow();$("billNote").value="";updateBillTotal();alert("Grocery bill saved successfully.");
+});
+$("recordsBody").addEventListener("click",e=>{const id=e.target.dataset.delete;if(id&&confirm("Delete this record?")){records=records.filter(r=>r.id!==id);save()}});
+$("weekStart").addEventListener("change",render);$("thisWeek").addEventListener("click",()=>{$("weekStart").value=mondayOf(localDate(new Date()));render()});
+$("date").value=$("billDate").value=localDate(new Date());$("weekStart").value=mondayOf(localDate(new Date()));makeItemRow();render();
+</script>
+</body></html>
