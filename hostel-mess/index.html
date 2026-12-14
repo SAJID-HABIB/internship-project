@@ -5,21 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hostel Mess – Weekly Khazana</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
-header{background:#173b67;color:#fff;padding:22px 16px;text-align:center}header h1{margin:0 0 6px;font-size:25px}header p{margin:0;color:#d9e6f5}
-main{max-width:1100px;margin:22px auto;padding:0 14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
-.card,.panel{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 10px #1720330d}.card span{display:block;color:#64748b;font-size:13px}.card strong{display:block;font-size:23px;margin-top:7px}
-.grid{display:grid;grid-template-columns:1fr 1.5fr;gap:16px}h2{font-size:18px;margin:0 0 14px}
-label{display:block;font-size:13px;color:#475569;margin:10px 0 5px}
-input,select,button{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
-button{border:0;background:#1762a5;color:#fff;font-weight:600;cursor:pointer;margin-top:13px}button:hover{background:#124d83}
-button.secondary{background:#e8f0f8;color:#173b67}button.danger{background:#b42318;width:auto;padding:7px 10px;margin:0}
-.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8edf3;white-space:nowrap}th{color:#64748b;background:#f8fafc}
-.income{color:#087443;font-weight:600}.expense{color:#b42318;font-weight:600}
-.hint{font-size:12px;color:#64748b;line-height:1.5;margin-top:12px}.actions{display:flex;gap:8px;align-items:end}.actions button{margin:0}
-.item-row{display:grid;grid-template-columns:1.5fr 1fr auto;gap:8px;align-items:end;margin:8px 0}.item-row button{margin:0}
-.total-box{background:#eff6ff;border-radius:9px;padding:13px;margin-top:12px;display:flex;justify-content:space-between;font-weight:bold}
-@media(max-width:720px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.item-row{grid-template-columns:1fr 1fr}.item-row button{grid-column:1/-1}.card strong{font-size:20px}}
+:root {
+  --navy: #173b67;
+  --blue: #1762a5;
+  --text: #172033;
+  --muted: #64748b;
+  --border: #dbe3ed;
+  --surface: #ffffff;
+  --page: #f3f6fb;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--page);
+  color: var(--text);
+  line-height: 1.5;
+}
+header {
+  background: var(--navy);
+  color: #fff;
+  padding: clamp(18px, 4vw, 28px) 16px;
+  text-align: center;
+}
+header h1 {
+  margin: 0 0 6px;
+  font-size: clamp(21px, 4vw, 28px);
+  line-height: 1.25;
+}
+header p { margin: 0; color: #d9e6f5; font-size: 14px; }
+main {
+  width: min(1100px, 100%);
+  margin: 22px auto;
+  padding: 0 16px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.card, .panel {
+  min-width: 0;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 2px 10px #1720330d;
+}
+.card span { display: block; color: var(--muted); font-size: 13px; }
+.card strong {
+  display: block;
+  font-size: clamp(19px, 2.5vw, 24px);
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 16px;
+  align-items: start;
+}
+h2 { font-size: 18px; line-height: 1.3; margin: 0 0 14px; }
+label { display: block; font-size: 13px; color: #475569; margin: 10px 0 5px; }
+input, select, button {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+input, select { background: #fff; color: var(--text); }
+input:focus, select:focus, button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+button {
+  border: 0;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 13px;
+  touch-action: manipulation;
+}
+button:hover { background: #124d83; }
+button.secondary { background: #e8f0f8; color: var(--navy); }
+button.danger {
+  background: #b42318;
+  width: auto;
+  min-height: 36px;
+  padding: 7px 10px;
+  margin: 0;
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid #e8edf3;
+  border-radius: 8px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td {
+  text-align: left;
+  padding: 10px;
+  border-bottom: 1px solid #e8edf3;
+  white-space: nowrap;
+}
+th { color: var(--muted); background: #f8fafc; }
+tbody tr:last-child td { border-bottom: 0; }
+.income { color: #087443; font-weight: 600; }
+.expense { color: #b42318; font-weight: 600; }
+.hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 12px; }
+.actions { display: flex; gap: 8px; align-items: end; }
+.actions > div { flex: 1; min-width: 0; }
+.actions button { width: auto; flex: 0 0 auto; margin: 0; }
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin: 8px 0;
+}
+.item-row button { margin: 0; }
+.total-box {
+  background: #eff6ff;
+  border-radius: 9px;
+  padding: 13px;
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-weight: bold;
+}
+@media (max-width: 850px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid > div { min-width: 0; }
+}
+@media (max-width: 600px) {
+  main { margin: 14px auto; padding: 0 12px; }
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .card, .panel { padding: 13px; border-radius: 10px; }
+  .card span { font-size: 11px; }
+  .card strong { font-size: clamp(14px, 4vw, 19px); }
+  .panel { margin-top: 12px; }
+  .item-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .item-row button { grid-column: 1 / -1; }
+  .actions { align-items: end; }
+  .actions button { min-height: 44px; padding: 8px 10px; }
+  th, td { padding: 9px 8px; }
+}
+@media (max-width: 380px) {
+  .cards { grid-template-columns: 1fr; }
+  .card { padding: 12px 14px; }
+  .card strong { font-size: 20px; }
+  .actions { flex-direction: column; align-items: stretch; }
+  .actions button { width: 100%; }
+  .total-box { font-size: 14px; }
+}
 </style>
 </head>
 <body>
