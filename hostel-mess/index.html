@@ -167,11 +167,40 @@ tbody tr:last-child td { border-bottom: 0; }
   .actions button { width: 100%; }
   .total-box { font-size: 14px; }
 }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <header><h1>Hostel Mess – Weekly Khazana</h1><p>Simple weekly income and expense record</p></header>
 <main>
+<section class="panel" id="authPanel" style="max-width:460px;margin:0 auto 18px">
+  <h2>Hostel Mess Login</h2>
+  <form id="authForm">
+    <label for="authEmail">Email</label>
+    <input id="authEmail" type="email" autocomplete="email" required placeholder="Enter your email">
+    <label for="authPassword">Password</label>
+    <input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters">
+    <button type="submit" id="loginButton">Log In</button>
+    <button type="button" class="secondary" id="signupButton">Create Account</button>
+    <button type="button" class="secondary" id="forgotPasswordButton">Forgot Password?</button>
+  </form>
+  <p class="hint" id="authMessage">Log in to access and sync your mess records.</p>
+  <div id="resetPasswordPanel" hidden style="margin-top:16px">
+    <h2>Set a New Password</h2>
+    <form id="resetPasswordForm">
+      <label for="newPassword">New Password</label>
+      <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters">
+      <label for="confirmNewPassword">Confirm New Password</label>
+      <input id="confirmNewPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="Enter password again">
+      <button type="submit" id="updatePasswordButton">Update Password</button>
+    </form>
+  </div>
+</section>
+<div id="appContent" hidden>
+<div class="actions" style="justify-content:flex-end;margin-bottom:12px">
+  <div style="text-align:right"><small id="signedInAs"></small></div>
+  <button type="button" class="secondary" id="logoutButton">Log Out</button>
+</div>
 <section class="cards">
  <div class="card"><span>Total Income</span><strong id="incomeTotal">Rs. 0</strong></div>
  <div class="card"><span>Total Expenses</span><strong id="expenseTotal">Rs. 0</strong></div>
@@ -215,54 +244,282 @@ tbody tr:last-child td { border-bottom: 0; }
  <p class="hint">Choose a week to see its income and expenses. Grocery bills are saved as one expense with item details included.</p>
 </div>
 </section>
+</div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const STORAGE_KEY="hostelMessWeeklyRecords_v2";
-const $=id=>document.getElementById(id);
-let records=[];try{records=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}catch{records=[]}
-const groceryItems=[
+const SUPABASE_URL = "https://zwrcwbzthzitwoqzepwt.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Lyc-1AsARMjwlAEdPpXr1w_fUfcLuy7";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+let records = [];
+let currentUser = null;
+
+const groceryItems = [
  ["Vegetables / سبزیاں",["آلو","پیاز","ٹماٹر","لہسن","ادرک","ہری مرچ","شملہ مرچ","گوبھی","بند گوبھی","گاجر","مولی","بھنڈی","بینگن","مٹر","پالک","دھنیا","پودینہ","لیموں","کھیرا","کریلا","توری","کدو"]],
  ["Fruit / پھل",["کیلا","سیب","مالٹا","موسمی","امرود"]],
  ["Meat & Protein / گوشت",["چکن","بیف","مٹن","انڈے","مچھلی","دال چنا","دال مسور","دال ماش","دال مونگ","چنے","لوبیا"]],
-["Grains & Flour / اناج",["آٹا","چاول","باسمتی چاول","سوجی","بیسن","میدہ","دلیہ","نوڈلز","میکرونی","روٹی","نان","پراٹھا","چپاتی"]],
-["Dairy / دودھ",["دودھ","دہی","مکھن","گھی","پنیر","کریم"]],
+ ["Grains & Flour / اناج",["آٹا","چاول","باسمتی چاول","سوجی","بیسن","میدہ","دلیہ","نوڈلز","میکرونی","روٹی","نان","پراٹھا","چپاتی"]],
+ ["Dairy / دودھ",["دودھ","دہی","مکھن","گھی","پنیر","کریم"]],
  ["Oil & Spices / تیل اور مصالحے",["کوکنگ آئل","گھی","نمک","لال مرچ","ہلدی","دھنیا پاؤڈر","گرم مصالحہ","زیرہ","کالی مرچ","چائے کی پتی"]],
  ["Other / دیگر ضروریات",["چینی","چائے","بریڈ","کیچپ","صابن","برتن دھونے والا لیکوئڈ","گیس سلنڈر","پانی کی بوتل","ٹشو","ماچس","دیگر (Other)"]]
 ];
-function localDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
-function mondayOf(date){const d=new Date(date+"T12:00:00");d.setDate(d.getDate()-(d.getDay()+6)%7);return localDate(d)}
-function money(n){return "Rs. "+Number(n).toLocaleString("en-PK")}
-function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(records));render()}
-function render(){
- const start=$("weekStart").value||mondayOf(localDate(new Date()));const e=new Date(start+"T12:00:00");e.setDate(e.getDate()+6);const end=localDate(e);
- const week=records.filter(r=>r.date>=start&&r.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
- const inc=week.filter(r=>r.type==="income").reduce((s,r)=>s+r.amount,0),exp=week.filter(r=>r.type==="expense").reduce((s,r)=>s+r.amount,0);
- $("incomeTotal").textContent=money(inc);$("expenseTotal").textContent=money(exp);$("balanceTotal").textContent=money(inc-exp);
- $("recordsBody").innerHTML=week.length?week.map(r=>`<tr><td>${r.date}</td><td class="${r.type}">${r.type==="income"?"Income":"Expense"}</td><td>${escapeHtml(r.description).replace(/\n/g,"<br>")}${r.note?`<br><small>${escapeHtml(r.note)}</small>`:""}</td><td>${money(r.amount)}</td><td>${escapeHtml(r.method)}</td><td><button class="danger" data-delete="${r.id}">Delete</button></td></tr>`).join(""):'<tr><td colspan="6">No records for this week yet.</td></tr>';
+
+function localDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
-function makeItemRow(){
- const row=document.createElement("div");row.className="item-row";
- const select=document.createElement("select");select.className="grocery-select";
- select.innerHTML='<option value="">Select item</option>'+groceryItems.map(group=>`<optgroup label="${escapeHtml(group[0])}">${group[1].map(item=>`<option>${escapeHtml(item)}</option>`).join("")}</optgroup>`).join("");
- const amount=document.createElement("input");amount.type="number";amount.min="0";amount.step="1";amount.placeholder="Amount (Rs.)";amount.className="grocery-amount";
- amount.addEventListener("input",updateBillTotal);
- const remove=document.createElement("button");remove.type="button";remove.className="danger";remove.textContent="Remove";remove.addEventListener("click",()=>{row.remove();updateBillTotal()});
- row.append(select,amount,remove);$("itemsList").append(row);
+function mondayOf(date) {
+  const d = new Date(date + "T12:00:00");
+  d.setDate(d.getDate() - (d.getDay()+6)%7);
+  return localDate(d);
 }
-function updateBillTotal(){const total=[...document.querySelectorAll(".grocery-amount")].reduce((s,i)=>s+(Number(i.value)||0),0);$("billTotal").textContent=money(total)}
-$("recordForm").addEventListener("submit",e=>{e.preventDefault();const amount=Number($("amount").value);if(amount<=0)return alert("Enter a valid amount.");const date=$("date").value;records.push({id:Date.now().toString(),date,type:$("type").value,description:$("description").value.trim(),amount,method:$("method").value,note:$("note").value.trim()});$("weekStart").value=mondayOf(date);save();$("recordForm").reset();$("date").value=localDate(new Date())});
-$("addItem").addEventListener("click",makeItemRow);
-$("saveBill").addEventListener("click",()=>{
- const rows=[...document.querySelectorAll(".item-row")];const items=rows.map(row=>({name:row.querySelector("select").value,amount:Number(row.querySelector("input").value)||0}));
- if(items.some(i=>!i.name||i.amount<=0))return alert("Please select an item and enter its amount in every row.");
- const total=items.reduce((s,i)=>s+i.amount,0),date=$("billDate").value;
- const details=items.map(i=>`${i.name}: Rs. ${i.amount}`).join("\n");
- records.push({id:Date.now().toString(),date,type:"expense",description:"Grocery Bill\n"+details,amount:total,method:$("billMethod").value,note:$("billNote").value.trim()});
- $("weekStart").value=mondayOf(date);save();$("itemsList").innerHTML="";makeItemRow();$("billNote").value="";updateBillTotal();alert("Grocery bill saved successfully.");
+function money(n) { return "Rs. " + Number(n).toLocaleString("en-PK"); }
+function escapeHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function showAuthMessage(message, isError=false) {
+  $("authMessage").textContent = message;
+  $("authMessage").style.color = isError ? "#b42318" : "";
+}
+function setAuthenticated(user) {
+  currentUser = user;
+  $("authPanel").hidden = !!user;
+  $("appContent").hidden = !user;
+  $("signedInAs").textContent = user ? user.email : "";
+}
+async function loadRecords() {
+  if (!currentUser) return;
+  const { data, error } = await supabaseClient
+    .from("mess_records")
+    .select("id, record_type, title, amount, record_date, method, note")
+    .order("record_date", { ascending: true });
+  if (error) {
+    alert("Could not load records: " + error.message);
+    return;
+  }
+  records = (data || []).map(row => ({
+    id: row.id,
+    date: row.record_date,
+    type: row.record_type,
+    description: row.title,
+    amount: Number(row.amount),
+    method: row.method || "",
+    note: row.note || ""
+  }));
+  render();
+}
+async function insertRecord(record) {
+  if (!currentUser) throw new Error("Please log in first.");
+  const { error } = await supabaseClient.from("mess_records").insert({
+    user_id: currentUser.id,
+    record_type: record.type,
+    title: record.description,
+    amount: record.amount,
+    record_date: record.date,
+    method: record.method,
+    note: record.note
+  });
+  if (error) throw error;
+  await loadRecords();
+}
+async function deleteRecord(id) {
+  const { error } = await supabaseClient.from("mess_records").delete().eq("id", id);
+  if (error) throw error;
+  await loadRecords();
+}
+function render() {
+  const start = $("weekStart").value || mondayOf(localDate(new Date()));
+  const e = new Date(start + "T12:00:00");
+  e.setDate(e.getDate()+6);
+  const end = localDate(e);
+  const week = records.filter(r=>r.date>=start && r.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
+  const inc = week.filter(r=>r.type==="income").reduce((s,r)=>s+r.amount,0);
+  const exp = week.filter(r=>r.type==="expense").reduce((s,r)=>s+r.amount,0);
+  $("incomeTotal").textContent = money(inc);
+  $("expenseTotal").textContent = money(exp);
+  $("balanceTotal").textContent = money(inc-exp);
+  $("recordsBody").innerHTML = week.length
+    ? week.map(r=>`<tr><td>${escapeHtml(r.date)}</td><td class="${r.type==="income"?"income":"expense"}">${r.type==="income"?"Income":"Expense"}</td><td>${escapeHtml(r.description).replace(/\n/g,"<br>")}${r.note?`<br><small>${escapeHtml(r.note)}</small>`:""}</td><td>${money(r.amount)}</td><td>${escapeHtml(r.method)}</td><td><button class="danger" data-delete="${r.id}">Delete</button></td></tr>`).join("")
+    : '<tr><td colspan="6">No records for this week yet.</td></tr>';
+}
+function makeItemRow() {
+  const row = document.createElement("div");
+  row.className = "item-row";
+  const select = document.createElement("select");
+  select.className = "grocery-select";
+  select.innerHTML = '<option value="">Select item</option>' + groceryItems.map(group=>`<optgroup label="${escapeHtml(group[0])}">${group[1].map(item=>`<option>${escapeHtml(item)}</option>`).join("")}</optgroup>`).join("");
+  const amount = document.createElement("input");
+  amount.type = "number"; amount.min = "0"; amount.step = "1";
+  amount.placeholder = "Amount (Rs.)"; amount.className = "grocery-amount";
+  amount.addEventListener("input", updateBillTotal);
+  const remove = document.createElement("button");
+  remove.type = "button"; remove.className = "danger"; remove.textContent = "Remove";
+  remove.addEventListener("click",()=>{row.remove();updateBillTotal();});
+  row.append(select,amount,remove);
+  $("itemsList").append(row);
+}
+function updateBillTotal() {
+  const total = [...document.querySelectorAll(".grocery-amount")].reduce((s,i)=>s+(Number(i.value)||0),0);
+  $("billTotal").textContent = money(total);
+}
+
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  $("loginButton").disabled = true;
+  showAuthMessage("Logging in...");
+  const { data, error } = await supabaseClient.auth.signInWithPassword({email,password});
+  $("loginButton").disabled = false;
+  if (error) return showAuthMessage(error.message, true);
+  setAuthenticated(data.user);
+  await loadRecords();
 });
-$("recordsBody").addEventListener("click",e=>{const id=e.target.dataset.delete;if(id&&confirm("Delete this record?")){records=records.filter(r=>r.id!==id);save()}});
-$("weekStart").addEventListener("change",render);$("thisWeek").addEventListener("click",()=>{$("weekStart").value=mondayOf(localDate(new Date()));render()});
-$("date").value=$("billDate").value=localDate(new Date());$("weekStart").value=mondayOf(localDate(new Date()));makeItemRow();render();
+$("signupButton").addEventListener("click", async () => {
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  if (!email || password.length < 6) return showAuthMessage("Enter a valid email and a password with at least 6 characters.", true);
+  $("signupButton").disabled = true;
+  showAuthMessage("Creating account...");
+  const { data, error } = await supabaseClient.auth.signUp({email,password});
+  $("signupButton").disabled = false;
+  if (error) return showAuthMessage(error.message, true);
+  if (data.session) {
+    setAuthenticated(data.user);
+    await loadRecords();
+  } else {
+    showAuthMessage("Account created. Check your email to confirm it, then log in.");
+  }
+});
+$("forgotPasswordButton").addEventListener("click", async () => {
+  const email = $("authEmail").value.trim();
+  if (!email) return showAuthMessage("Please enter your registered email first.", true);
+
+  $("forgotPasswordButton").disabled = true;
+  showAuthMessage("Sending password reset email...");
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+  $("forgotPasswordButton").disabled = false;
+
+  if (error) return showAuthMessage(error.message, true);
+  showAuthMessage("Password reset email sent. Open the link in your email to set a new password.");
+});
+
+$("resetPasswordForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const password = $("newPassword").value;
+  const confirmation = $("confirmNewPassword").value;
+  if (password.length < 6) return showAuthMessage("Password must be at least 6 characters.", true);
+  if (password !== confirmation) return showAuthMessage("Passwords do not match.", true);
+
+  $("updatePasswordButton").disabled = true;
+  showAuthMessage("Updating password...");
+  const { error } = await supabaseClient.auth.updateUser({ password });
+  $("updatePasswordButton").disabled = false;
+
+  if (error) return showAuthMessage(error.message, true);
+  $("resetPasswordPanel").hidden = true;
+  $("resetPasswordForm").reset();
+  showAuthMessage("Password updated successfully. You can now log in with your new password.");
+  await supabaseClient.auth.signOut();
+  setAuthenticated(null);
+});
+
+$("logoutButton").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) return alert(error.message);
+  records = [];
+  render();
+  setAuthenticated(null);
+  showAuthMessage("You are logged out.");
+});
+
+$("recordForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const amount = Number($("amount").value);
+  if (amount <= 0) return alert("Enter a valid amount.");
+  const date = $("date").value;
+  const record = {
+    date,
+    type: $("type").value,
+    description: $("description").value.trim(),
+    amount,
+    method: $("method").value,
+    note: $("note").value.trim()
+  };
+  try {
+    await insertRecord(record);
+    $("weekStart").value = mondayOf(date);
+    render();
+    $("recordForm").reset();
+    $("date").value = localDate(new Date());
+    alert("Record saved online successfully.");
+  } catch (error) {
+    alert("Could not save record: " + error.message);
+  }
+});
+$("addItem").addEventListener("click", makeItemRow);
+$("saveBill").addEventListener("click", async () => {
+  const rows = [...document.querySelectorAll(".item-row")];
+  const items = rows.map(row=>({name:row.querySelector("select").value,amount:Number(row.querySelector("input").value)||0}));
+  if (!items.length || items.some(i=>!i.name || i.amount<=0)) return alert("Please select an item and enter its amount in every row.");
+  const total = items.reduce((s,i)=>s+i.amount,0);
+  const date = $("billDate").value;
+  const details = items.map(i=>`${i.name}: Rs. ${i.amount}`).join("\n");
+  try {
+    await insertRecord({
+      date, type:"expense", description:"Grocery Bill\n"+details,
+      amount:total, method:$("billMethod").value, note:$("billNote").value.trim()
+    });
+    $("weekStart").value = mondayOf(date);
+    $("itemsList").innerHTML = "";
+    makeItemRow();
+    $("billNote").value = "";
+    updateBillTotal();
+    render();
+    alert("Grocery bill saved online successfully.");
+  } catch (error) {
+    alert("Could not save grocery bill: " + error.message);
+  }
+});
+$("recordsBody").addEventListener("click", async e => {
+  const id = e.target.dataset.delete;
+  if (!id || !confirm("Delete this record?")) return;
+  try { await deleteRecord(id); }
+  catch (error) { alert("Could not delete record: " + error.message); }
+});
+$("weekStart").addEventListener("change",render);
+$("thisWeek").addEventListener("click",()=>{$("weekStart").value=mondayOf(localDate(new Date()));render();});
+
+$("date").value = $("billDate").value = localDate(new Date());
+$("weekStart").value = mondayOf(localDate(new Date()));
+makeItemRow();
+render();
+
+(async function initialize() {
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) return showAuthMessage(error.message, true);
+  if (data.session) {
+    setAuthenticated(data.session.user);
+    await loadRecords();
+  } else {
+    setAuthenticated(null);
+  }
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      $("authPanel").hidden = false;
+      $("resetPasswordPanel").hidden = false;
+      $("appContent").hidden = true;
+      showAuthMessage("Enter and confirm your new password below.");
+      return;
+    }
+    if (!session) {
+      records = [];
+      setAuthenticated(null);
+      render();
+    }
+  });
+})();
 </script>
 </body></html>
